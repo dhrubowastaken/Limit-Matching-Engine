@@ -143,8 +143,8 @@ CLAUDE.md
 
 # ─── Miscellaneous ───────────────────────────────────────────────────────────
 *.log
-core
-core.*
+/core
+core.[0-9]*
 vgcore.*
 *.dSYM/
 perf.data
