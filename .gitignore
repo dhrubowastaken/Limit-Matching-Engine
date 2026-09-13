@@ -1,0 +1,156 @@
+# ══════════════════════════════════════════════════════════════════════════════
+#  Limit Matching Engine — .gitignore
+# ══════════════════════════════════════════════════════════════════════════════
+
+# ─── Build Artifacts ──────────────────────────────────────────────────────────
+/build/
+/build-*/
+/out/
+/cmake-build-*/
+CMakeCache.txt
+CMakeFiles/
+cmake_install.cmake
+Makefile
+install_manifest.txt
+compile_commands.json
+CTestTestfile.cmake
+_deps/
+CMakeUserPresets.json
+Testing/
+
+# ─── Compiled Objects & Binaries ──────────────────────────────────────────────
+*.o
+*.obj
+*.out
+*.exe
+*.so
+*.so.*
+*.dylib
+*.dll
+*.a
+*.lib
+*.pch
+*.gch
+*.d
+
+# ─── IDE & Editor Files ──────────────────────────────────────────────────────
+# Visual Studio
+.vs/
+*.suo
+*.user
+*.sln.docstates
+*.vcxproj.user
+
+# Visual Studio Code
+.vscode/settings.json
+.vscode/launch.json
+.vscode/*.code-workspace
+
+# JetBrains (CLion, etc.)
+.idea/
+*.iml
+
+# Sublime Text
+*.sublime-project
+*.sublime-workspace
+
+# Vim / Neovim
+*.swp
+*.swo
+*~
+tags
+.netrwhist
+
+# Emacs
+*~
+\#*\#
+.#*
+
+# ─── OS Files ────────────────────────────────────────────────────────────────
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+Thumbs.db
+thumbs.db
+ehthumbs.db
+Desktop.ini
+desktop.ini
+$RECYCLE.BIN/
+
+# ─── AI Tool Directories ─────────────────────────────────────────────────────
+# Claude Code / Anthropic
+.claude/
+.claude_history
+CLAUDE.md
+
+# Cursor
+.cursor/
+.cursorignore
+.cursorindexingignore
+.cursorrules
+
+# GitHub Copilot
+.copilot/
+.github/copilot-instructions.md
+
+# Google Gemini / Antigravity
+.gemini/
+.agents/
+
+# Aider
+.aider*
+.aider.chat.history.md
+.aider.input.history
+.aider.tags.cache.v3/
+
+# Codeium
+.codeium/
+
+# TabNine
+.tabnine/
+
+# Continue
+.continue/
+.continuerules
+.continueignore
+
+# Windsurf
+.windsurf/
+.windsurfrules
+
+# Amazon Q / CodeWhisperer
+.aws/codewhisperer/
+.amazonq/
+
+# Sourcegraph Cody
+.cody/
+
+# Generic AI
+.ai/
+.llm/
+
+# ─── Secrets & Environment ───────────────────────────────────────────────────
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.secret
+*.p12
+*.pfx
+
+# ─── Miscellaneous ───────────────────────────────────────────────────────────
+*.log
+core
+core.*
+vgcore.*
+*.dSYM/
+perf.data
+perf.data.old
+cachegrind.out.*
+callgrind.out.*
+*.gcda
+*.gcno
+*.gcov

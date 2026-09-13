@@ -1,0 +1,65 @@
+name: CI
+
+on:
+  push:
+    branches: [ "main", "master" ]
+  pull_request:
+    branches: [ "main", "master" ]
+
+jobs:
+  build-and-test:
+    name: ${{ matrix.os }} / ${{ matrix.cxx }} (${{ matrix.build_type }})
+    runs-on: ${{ matrix.os }}
+
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04]
+        build_type: [Release, RelWithDebInfo]
+        cxx: [g++-14, clang++-18]
+        include:
+          - cxx: g++-14
+            cc: gcc-14
+          - cxx: clang++-18
+            cc: clang-18
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential \
+            cmake \
+            ninja-build \
+            libnuma-dev \
+            ${{ matrix.cc }} \
+            ${{ matrix.cxx }}
+
+      - name: Configure CMake
+        env:
+          CC: ${{ matrix.cc }}
+          CXX: ${{ matrix.cxx }}
+        run: |
+          cmake -B build -G Ninja \
+            -DCMAKE_BUILD_TYPE=${{ matrix.build_type }} \
+            -DLME_BUILD_TESTS=ON \
+            -DLME_BUILD_BENCHMARKS=ON
+
+      - name: Build Targets
+        run: |
+          cmake --build build --config ${{ matrix.build_type }}
+
+      - name: Run Unit Tests (CTest)
+        run: |
+          ctest --test-dir build --output-on-failure -C ${{ matrix.build_type }}
+
+      - name: Run Engine Demo
+        run: |
+          ./build/lme_demo
+
+      - name: Run Benchmark Smoke Test
+        run: |
+          ./build/lme_bench --benchmark_filter=BM_SweepSingleLevel/8
