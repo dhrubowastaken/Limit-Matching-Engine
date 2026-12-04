@@ -52,6 +52,21 @@ struct PriceLevel {
         total_volume += qty;
     }
 
+    /// Return all chunks held by this price level back to the OrderPool.
+    void release(OrderPool& pool) {
+        ChunkIdx curr = head_chunk_idx;
+        while (curr != kNullChunk) {
+            ChunkIdx next = pool.get_next(curr);
+            pool.deallocate(curr);
+            curr = next;
+        }
+        head_chunk_idx = kNullChunk;
+        tail_chunk_idx = kNullChunk;
+        tail_slot_idx  = 0;
+        total_volume   = 0;
+        order_count    = 0;
+    }
+
     /// Returns true if this price level has no resting orders.
     [[nodiscard]] bool empty() const {
         return head_chunk_idx == kNullChunk || total_volume == 0;

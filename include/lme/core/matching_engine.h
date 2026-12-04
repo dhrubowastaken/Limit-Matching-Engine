@@ -1,6 +1,7 @@
 #pragma once
 
 #include "lme/core/price_level.h"
+#include "lme/data/order_hash_map.h"
 #include "lme/data/order_pool.h"
 #include "lme/types.h"
 
@@ -37,10 +38,11 @@ public:
     /// @param aggressive_id  The OrderId of the aggressor (for trade reports).
     /// @param price          The execution price (for trade reports).
     /// @param aggressive_side The side of the aggressive order.
+    /// @param order_map       Optional hash map to evict fully filled orders.
     __attribute__((always_inline)) inline void sweep(
         PriceLevel& level, OrderPool& pool, Quantity& aggressive_qty,
         std::vector<Trade>& trades, OrderId aggressive_id, Price price,
-        Side aggressive_side) {
+        Side aggressive_side, OrderHashMap* order_map = nullptr) {
         ChunkIdx current_idx = level.head_chunk_idx;
 
         while (current_idx != kNullChunk && aggressive_qty > 0) {
@@ -73,7 +75,13 @@ public:
                         .quantity       = exec,
                         .aggressive_side = aggressive_side,
                     });
-                    level.order_count -= (chunk.quantities[i] == exec) ? 1 : 0;
+                    if (chunk.quantities[i] == exec) {
+                        --level.order_count;
+                        if (order_map != nullptr) {
+                            order_map->remove(
+                                static_cast<OrderId>(chunk.order_ids[i]));
+                        }
+                    }
                 }
 
                 aggressive_qty -= exec;

@@ -251,3 +251,89 @@ TEST(OrderBookTest, OrderCancellation) {
     // Cancelling non-existent order must fail
     EXPECT_FALSE(book.cancel_order(9999));
 }
+
+TEST(OrderBookTest, CancelReleasesPoolChunksAcrossMultiChunkLevel) {
+    OrderBook book(/*pool_capacity=*/16, /*map_capacity=*/64);
+    EXPECT_EQ(book.pool().free_count(), 16);
+
+    // 10 resting orders at one price spans 2 OrderChunks (8 + 2 slots)
+    for (OrderId id = 1; id <= 10; ++id) {
+        book.add_order(Order{id, 100, 10, Side::kBuy});
+    }
+    EXPECT_EQ(book.pool().free_count(), 14);
+    EXPECT_EQ(book.order_map().size(), 10);
+
+    for (OrderId id = 1; id <= 10; ++id) {
+        EXPECT_TRUE(book.cancel_order(id));
+    }
+
+    EXPECT_EQ(book.bid_depth(), 0);
+    EXPECT_EQ(book.order_map().size(), 0);
+    EXPECT_EQ(book.pool().free_count(), 16);
+}
+
+TEST(OrderBookTest, TrailingCancelledChunksReleasedAfterMatch) {
+    OrderBook book(/*pool_capacity=*/16, /*map_capacity=*/64);
+
+    // 10 orders at ask 100: orders 1..8 in chunk 0, orders 9..10 in chunk 1
+    for (OrderId id = 1; id <= 10; ++id) {
+        book.add_order(Order{id, 100, 10, Side::kSell});
+    }
+    EXPECT_EQ(book.pool().free_count(), 14);
+
+    // Cancel orders in the trailing chunk, then sweep the exact remaining volume
+    EXPECT_TRUE(book.cancel_order(9));
+    EXPECT_TRUE(book.cancel_order(10));
+
+    auto trades = book.add_order(Order{100, 100, 80, Side::kBuy});
+    ASSERT_EQ(trades.size(), 8);
+    EXPECT_EQ(book.ask_depth(), 0);
+    EXPECT_EQ(book.order_map().size(), 0);
+    EXPECT_EQ(book.pool().free_count(), 16);
+}
+
+TEST(OrderBookTest, FilledOrdersEvictedFromOrderMap) {
+    // OrderHashMap(64) has a 75% load threshold of 48 entries.
+    OrderBook book(/*pool_capacity=*/32, /*map_capacity=*/64);
+
+    for (uint64_t i = 0; i < 100; ++i) {
+        OrderId ask_id = i * 2 + 1;
+        OrderId bid_id = i * 2 + 2;
+        book.add_order(Order{ask_id, 100, 10, Side::kSell});
+        auto trades = book.add_order(Order{bid_id, 100, 10, Side::kBuy});
+        ASSERT_EQ(trades.size(), 1);
+    }
+
+    EXPECT_EQ(book.order_map().size(), 0);
+    EXPECT_EQ(book.pool().free_count(), 32);
+
+    // Subsequent resting order must still be tracked and cancellable.
+    book.add_order(Order{999, 100, 25, Side::kBuy});
+    EXPECT_EQ(book.order_map().size(), 1);
+    EXPECT_TRUE(book.cancel_order(999));
+    EXPECT_EQ(book.order_map().size(), 0);
+    EXPECT_EQ(book.pool().free_count(), 32);
+}
+
+TEST(OrderBookTest, AggressiveSellSweepsMultipleBidLevels) {
+    OrderBook book;
+
+    book.add_order(Order{1, 103, 100, Side::kBuy});
+    book.add_order(Order{2, 102, 100, Side::kBuy});
+    book.add_order(Order{3, 101, 100, Side::kBuy});
+
+    auto trades = book.add_order(Order{10, 102, 250, Side::kSell});
+
+    // Only bids >= 102 should match; remaining 50 rests as an ask at 102.
+    ASSERT_EQ(trades.size(), 2);
+    EXPECT_EQ(trades[0].price, 103);
+    EXPECT_EQ(trades[0].quantity, 100);
+    EXPECT_EQ(trades[1].price, 102);
+    EXPECT_EQ(trades[1].quantity, 100);
+
+    EXPECT_EQ(book.best_bid(), 101);
+    EXPECT_EQ(book.best_ask(), 102);
+    EXPECT_EQ(book.ask_volume_at(102), 50);
+    EXPECT_TRUE(book.cancel_order(10));
+    EXPECT_EQ(book.ask_depth(), 0);
+}

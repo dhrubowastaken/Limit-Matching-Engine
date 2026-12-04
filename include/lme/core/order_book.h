@@ -101,33 +101,9 @@ public:
         order_map_.remove(order_id);
 
         if (loc.side == Side::kBuy) {
-            auto it = bids_.find(loc.price);
-            if (it != bids_.end()) {
-                it->second.total_volume =
-                    (it->second.total_volume >= cancelled_qty)
-                        ? (it->second.total_volume - cancelled_qty)
-                        : 0;
-                if (it->second.order_count > 0) {
-                    --it->second.order_count;
-                }
-                if (it->second.empty()) {
-                    bids_.erase(it);
-                }
-            }
+            decrement_and_prune_level(bids_, loc.price, cancelled_qty);
         } else {
-            auto it = asks_.find(loc.price);
-            if (it != asks_.end()) {
-                it->second.total_volume =
-                    (it->second.total_volume >= cancelled_qty)
-                        ? (it->second.total_volume - cancelled_qty)
-                        : 0;
-                if (it->second.order_count > 0) {
-                    --it->second.order_count;
-                }
-                if (it->second.empty()) {
-                    asks_.erase(it);
-                }
-            }
+            decrement_and_prune_level(asks_, loc.price, cancelled_qty);
         }
 
         return true;
@@ -179,6 +155,27 @@ public:
     OrderHashMap& order_map() { return order_map_; }
 
 private:
+    /// Decrement volume/count for a price level and reclaim chunks if empty.
+    template <typename BookMap>
+    void decrement_and_prune_level(BookMap& book, Price price,
+                                   Quantity cancelled_qty) {
+        auto it = book.find(price);
+        if (it == book.end()) {
+            return;
+        }
+        it->second.total_volume =
+            (it->second.total_volume >= cancelled_qty)
+                ? (it->second.total_volume - cancelled_qty)
+                : 0;
+        if (it->second.order_count > 0) {
+            --it->second.order_count;
+        }
+        if (it->second.empty()) {
+            it->second.release(pool_);
+            book.erase(it);
+        }
+    }
+
     /// Match an aggressive BUY against resting asks (ascending price).
     void match_against_asks(const Order& order, Quantity& remaining,
                             std::vector<Trade>& trades) {
@@ -186,9 +183,10 @@ private:
         while (it != asks_.end() && remaining > 0 &&
                it->first <= order.price) {
             engine_.sweep(it->second, pool_, remaining, trades,
-                          order.order_id, it->first, Side::kBuy);
+                          order.order_id, it->first, Side::kBuy, &order_map_);
 
             if (it->second.empty()) {
+                it->second.release(pool_);
                 it = asks_.erase(it);
             } else {
                 ++it;
@@ -204,9 +202,10 @@ private:
         while (it != bids_.end() && remaining > 0 &&
                it->first >= order.price) {
             engine_.sweep(it->second, pool_, remaining, trades,
-                          order.order_id, it->first, Side::kSell);
+                          order.order_id, it->first, Side::kSell, &order_map_);
 
             if (it->second.empty()) {
+                it->second.release(pool_);
                 it = bids_.erase(it);
             } else {
                 ++it;
