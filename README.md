@@ -202,6 +202,15 @@ ctest --test-dir build --output-on-failure
 
 ---
 
+## Contributors & Acknowledgements
+
+This project was developed collaboratively by:
+
+- **[Dhrubo](https://github.com/dhrubowastaken)** — Project development, integration, and repository maintenance.
+- **[Tobiac](https://github.com/tobiac67)** — Design and C++ implementation of the core order-matching algorithms, along with subsequent algorithmic improvements and bug fixes.
+
+Both contributors played an important role in bringing this project to completion.
+
 ## 📜 License
 
 This project is licensed under the [MIT License](LICENSE).
